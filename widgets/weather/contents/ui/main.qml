@@ -12,10 +12,10 @@ PlasmoidItem {
         ? PlasmaCore.Types.NoBackground
         : PlasmaCore.Types.DefaultBackground
 
-    preferredRepresentation: (Plasmoid.formFactor === PlasmaCore.Types.Horizontal
-                              || Plasmoid.formFactor === PlasmaCore.Types.Vertical)
-        ? compactRepresentation
-        : fullRepresentation
+    readonly property bool isPanel: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
+        || Plasmoid.formFactor === PlasmaCore.Types.Vertical
+
+    preferredRepresentation: isPanel ? compactRepresentation : fullRepresentation
 
     ThemeTokens {
         id: themeTokens
@@ -25,20 +25,36 @@ PlasmoidItem {
 
     property bool loaded: false
     property bool loading: false
-    property string location: "Locating..."
-    property string updatedLocal: ""
-    property int temp: 0
-    property int feelsLike: 0
-    property int humidity: 0
-    property int wind: 0
-    property string degSym: "°F"
-    property string windSym: "mph"
-    property string condition: "—"
-    property string iconKind: "sun"
-    property var hourly: []
-    property real hourlyMin: 0
-    property real hourlyMax: 100
-    property var forecast: []
+    property var homeData: null
+    property var peekData: null
+    property var hoveredDay: null
+    property bool showTenDay: false
+    property string peekQuery: ""
+    property string peekError: ""
+    readonly property bool isPeeking: peekData !== null
+    readonly property var viewData: peekData !== null ? peekData : homeData
+
+    readonly property string location: viewData ? (viewData.location || "Local") : "Locating..."
+    readonly property string updatedLocal: viewData ? (viewData.updatedLocal || "") : ""
+    readonly property int temp: viewData ? (viewData.temp || 0) : 0
+    readonly property int feelsLike: viewData ? (viewData.feelsLike || 0) : 0
+    readonly property int humidity: viewData ? (viewData.humidity || 0) : 0
+    readonly property int wind: viewData ? (viewData.wind || 0) : 0
+    readonly property string degSym: viewData ? (viewData.degSym || "°F") : "°F"
+    readonly property string windSym: viewData ? (viewData.windSym || "mph") : "mph"
+    readonly property string condition: viewData ? (viewData.condition || "—") : "—"
+    readonly property string iconKind: viewData ? (viewData.icon || "sun") : "sun"
+    readonly property var hourly: viewData ? (viewData.hourly || []) : []
+    readonly property real hourlyMin: (viewData && viewData.hourlyMin !== undefined) ? viewData.hourlyMin : 0
+    readonly property real hourlyMax: (viewData && viewData.hourlyMax !== undefined) ? viewData.hourlyMax : 100
+    readonly property var forecast: viewData ? (viewData.forecast || []) : []
+
+    // Home-only properties so the taskbar tray readout ALWAYS stays pinned to your default location
+    readonly property string homeLocation: homeData ? (homeData.location || "Local") : "Locating..."
+    readonly property int homeTemp: homeData ? (homeData.temp || 0) : 0
+    readonly property string homeDegSym: homeData ? (homeData.degSym || "°F") : "°F"
+    readonly property string homeIconKind: homeData ? (homeData.icon || "sun") : "sun"
+
     property string lastError: ""
     property int _seq: 0
 
@@ -61,12 +77,40 @@ PlasmoidItem {
         return "weather-few-clouds";
     }
 
-    function refresh() {
+    function refreshHome() {
         loading = true;
         _seq += 1;
         var city = Plasmoid.configuration.city || "";
         var units = Plasmoid.configuration.units || "imperial";
-        execSource.connectSource("python3 " + shellQuote(scriptPath) + " --city " + shellQuote(city) + " --units " + shellQuote(units) + " #w=" + _seq);
+        execSource.connectSource("python3 " + shellQuote(scriptPath) + " --city " + shellQuote(city) + " --units " + shellQuote(units) + " #home=" + _seq);
+    }
+
+    function peekCity(query) {
+        var q = String(query || "").trim();
+        if (!q) {
+            clearPeek();
+            return;
+        }
+        peekQuery = q;
+        peekError = "";
+        loading = true;
+        _seq += 1;
+        var units = Plasmoid.configuration.units || "imperial";
+        execSource.connectSource("python3 " + shellQuote(scriptPath) + " --peek --city " + shellQuote(q) + " --units " + shellQuote(units) + " #peek=" + _seq);
+    }
+
+    function clearPeek() {
+        peekData = null;
+        peekQuery = "";
+        peekError = "";
+    }
+
+    function refresh() {
+        if (isPeeking && peekQuery.length > 0) {
+            peekCity(peekQuery);
+        } else {
+            refreshHome();
+        }
     }
 
     Plasma5Support.DataSource {
@@ -76,32 +120,30 @@ PlasmoidItem {
         onNewData: function(sourceName, data) {
             disconnectSource(sourceName);
             root.loading = false;
+            var isPeekReq = sourceName.indexOf("#peek=") !== -1;
             var out = (data["stdout"] || "").trim();
             if (!out) return;
             try {
                 var d = JSON.parse(out);
                 if (!d.ok) {
-                    root.lastError = d.error || "Weather unavailable";
+                    if (isPeekReq) {
+                        root.peekError = d.error || "City not found";
+                    } else {
+                        root.lastError = d.error || "Weather unavailable";
+                    }
                     return;
                 }
-                root.loaded = true;
-                root.lastError = "";
-                root.location = d.location || "Local";
-                root.updatedLocal = d.updatedLocal || "";
-                root.temp = d.temp || 0;
-                root.feelsLike = d.feelsLike || 0;
-                root.humidity = d.humidity || 0;
-                root.wind = d.wind || 0;
-                root.degSym = d.degSym || "°F";
-                root.windSym = d.windSym || "mph";
-                root.condition = d.condition || "";
-                root.iconKind = d.icon || "sun";
-                root.hourly = d.hourly || [];
-                root.hourlyMin = d.hourlyMin !== undefined ? d.hourlyMin : 0;
-                root.hourlyMax = d.hourlyMax !== undefined ? d.hourlyMax : 100;
-                root.forecast = d.forecast || [];
-                root.toolTipMainText = root.location + " — " + root.temp + root.degSym;
-                root.toolTipSubText = root.condition + " · Feels " + root.feelsLike + root.degSym + " · Wind " + root.wind + " " + root.windSym;
+                if (isPeekReq) {
+                    root.peekError = "";
+                    root.peekData = d;
+                } else {
+                    root.loaded = true;
+                    root.lastError = "";
+                    root.homeData = d;
+                    root.toolTipMainText = root.homeLocation + " — " + root.homeTemp + root.homeDegSym;
+                    root.toolTipSubText = (d.condition || "") + " · Feels " + (d.feelsLike || 0) + (d.degSym || "°F")
+                        + " · Wind " + (d.wind || 0) + " " + (d.windSym || "mph");
+                }
             } catch (e) {}
         }
     }
@@ -110,16 +152,25 @@ PlasmoidItem {
         interval: Math.max(5, Plasmoid.configuration.pollIntervalMin || 20) * 60000
         running: true
         repeat: true
-        onTriggered: root.refresh()
+        onTriggered: root.refreshHome()
+    }
+
+    // Snap back to compact 5-day home weather cleanly when closing a panel popup
+    onExpandedChanged: {
+        if (!expanded) {
+            hoveredDay = null;
+            if (showTenDay) showTenDay = false;
+            if (isPeeking) clearPeek();
+        }
     }
 
     Connections {
         target: Plasmoid.configuration
-        function onCityChanged() { root.refresh(); }
-        function onUnitsChanged() { root.refresh(); }
+        function onCityChanged() { root.clearPeek(); root.refreshHome(); }
+        function onUnitsChanged() { root.refreshHome(); if (root.isPeeking) root.peekCity(root.peekQuery); }
     }
 
-    Component.onCompleted: refresh()
+    Component.onCompleted: refreshHome()
 
     // Classic late-90s taskbar tray thermometer + temperature readout
     compactRepresentation: Item {
@@ -148,12 +199,12 @@ PlasmoidItem {
             Kirigami.Icon {
                 Layout.preferredWidth: 16
                 Layout.preferredHeight: 16
-                source: root.xdgIcon(root.iconKind)
+                source: root.xdgIcon(root.homeIconKind)
                 smooth: false
                 animated: false
             }
             Text {
-                text: root.loaded ? (root.temp + root.degSym) : "…"
+                text: root.loaded ? (root.homeTemp + root.homeDegSym) : "…"
                 font.family: themeTokens.monoFont; font.pixelSize: 11; color: themeTokens.text
             }
         }
@@ -174,6 +225,7 @@ PlasmoidItem {
         Layout.preferredWidth: themeTokens.standardWidth
         Layout.minimumHeight: implicitHeight
         Layout.preferredHeight: implicitHeight
+        Layout.maximumHeight: root.isPanel ? implicitHeight : Number.POSITIVE_INFINITY
 
         BevelBox {
             anchors.fill: parent
@@ -195,6 +247,77 @@ PlasmoidItem {
                 actionText: root.loading ? "..." : "Refresh"
                 actionEnabled: !root.loading
                 onActionClicked: root.refresh()
+            }
+
+            // Height-locked quick-peek city search bar (never changes default location)
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: false
+                Layout.minimumHeight: themeTokens.sz(23)
+                Layout.preferredHeight: themeTokens.sz(23)
+                Layout.maximumHeight: themeTokens.sz(23)
+                spacing: 4
+
+                BevelBox {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: themeTokens.sz(21)
+                    theme: themeTokens
+                    style: "sunken1"
+                    fillColor: themeTokens.viewBg
+
+                    TextInput {
+                        id: cityInput
+                        anchors.fill: parent
+                        anchors.leftMargin: 5
+                        anchors.rightMargin: 5
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: themeTokens.text
+                        font.family: themeTokens.uiFont
+                        font.pixelSize: themeTokens.fs(11)
+                        clip: true
+                        onAccepted: root.peekCity(text)
+                        Keys.onEscapePressed: function(ev) {
+                            if (text.length > 0 || root.isPeeking) {
+                                text = "";
+                                root.clearPeek();
+                                ev.accepted = true;
+                            }
+                        }
+
+                        Text {
+                            anchors.fill: parent
+                            verticalAlignment: Text.AlignVCenter
+                            text: "Peek another city (e.g. Tokyo, London)..."
+                            font.family: cityInput.font.family
+                            font.pixelSize: cityInput.font.pixelSize
+                            color: themeTokens.textDisabled
+                            visible: cityInput.text.length === 0
+                        }
+                    }
+                }
+
+                WinButton {
+                    theme: themeTokens
+                    text: "Peek"
+                    enabledControl: !root.loading && cityInput.text.trim().length > 0
+                    implicitWidth: themeTokens.sz(46)
+                    implicitHeight: themeTokens.sz(21)
+                    fontSize: themeTokens.fs(11)
+                    onClicked: root.peekCity(cityInput.text)
+                }
+
+                WinButton {
+                    visible: root.isPeeking || root.peekError.length > 0
+                    theme: themeTokens
+                    text: "Home"
+                    implicitWidth: themeTokens.sz(48)
+                    implicitHeight: themeTokens.sz(21)
+                    fontSize: themeTokens.fs(11)
+                    onClicked: {
+                        cityInput.text = "";
+                        root.clearPeek();
+                    }
+                }
             }
 
             // Current Conditions Box
@@ -289,56 +412,121 @@ PlasmoidItem {
                 }
             }
 
-            // 5-Day Retro Forecast Strip
-            RowLayout {
+            // 5-Day / 10-Day Retro Forecast Grid (hover any day for detailed condition, precip & wind)
+            ColumnLayout {
                 visible: (root.forecast || []).length > 0
                 Layout.fillWidth: true
                 spacing: 4
 
-                Repeater {
-                    model: root.forecast
-                    delegate: BevelBox {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        implicitHeight: dayCol.implicitHeight + 10
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: false
+                    Layout.minimumHeight: themeTokens.sz(20)
+                    Layout.preferredHeight: themeTokens.sz(20)
+                    Layout.maximumHeight: themeTokens.sz(20)
+                    spacing: 4
+
+                    Text {
+                        text: root.showTenDay ? "10-Day Forecast" : "5-Day Forecast"
+                        font.family: themeTokens.uiFont
+                        font.pixelSize: themeTokens.fs(12)
+                        color: themeTokens.text
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    WinButton {
                         theme: themeTokens
-                        style: "sunken1"
-                        fillColor: themeTokens.faceAlt
+                        text: "5d"
+                        active: !root.showTenDay
+                        implicitWidth: themeTokens.sz(32)
+                        implicitHeight: themeTokens.sz(19)
+                        fontSize: themeTokens.fs(10)
+                        onClicked: root.showTenDay = false
+                    }
 
-                        ColumnLayout {
-                            id: dayCol
-                            anchors.centerIn: parent
-                            spacing: 2
+                    WinButton {
+                        visible: (root.forecast || []).length > 5
+                        theme: themeTokens
+                        text: "10d"
+                        active: root.showTenDay
+                        implicitWidth: themeTokens.sz(36)
+                        implicitHeight: themeTokens.sz(19)
+                        fontSize: themeTokens.fs(10)
+                        onClicked: root.showTenDay = true
+                    }
+                }
 
-                            Text {
-                                Layout.alignment: Qt.AlignHCenter
-                                text: modelData.day
-                                font.family: themeTokens.uiFont; font.pixelSize: themeTokens.fs(11); color: themeTokens.text
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 5
+                    columnSpacing: 4
+                    rowSpacing: 4
+
+                    Repeater {
+                        model: (root.forecast || []).slice(0, root.showTenDay ? 10 : 5)
+                        delegate: BevelBox {
+                            id: dayTile
+                            required property var modelData
+                            required property int index
+                            Layout.fillWidth: true
+                            implicitHeight: dayCol.implicitHeight + 10
+                            theme: themeTokens
+                            style: dayMouse.containsMouse ? "raised1" : "sunken1"
+                            fillColor: dayMouse.containsMouse ? themeTokens.faceHover : themeTokens.faceAlt
+
+                            ColumnLayout {
+                                id: dayCol
+                                anchors.centerIn: parent
+                                spacing: 2
+
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: (root.showTenDay && dayTile.index >= 5 && dayTile.modelData.shortDate)
+                                        ? (dayTile.modelData.day + " " + dayTile.modelData.shortDate)
+                                        : dayTile.modelData.day
+                                    font.family: themeTokens.uiFont
+                                    font.pixelSize: themeTokens.fs(root.showTenDay && dayTile.index >= 5 ? 10 : 11)
+                                    color: themeTokens.text
+                                }
+                                Kirigami.Icon {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    Layout.preferredWidth: 22
+                                    Layout.preferredHeight: 22
+                                    source: root.xdgIcon(dayTile.modelData.icon)
+                                    smooth: false
+                                    animated: false
+                                }
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: dayTile.modelData.high + "°/" + dayTile.modelData.low + "°"
+                                    font.family: themeTokens.monoFont; font.pixelSize: themeTokens.fs(11); color: themeTokens.text
+                                }
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: dayTile.modelData.pop > 0 ? (dayTile.modelData.pop + "%") : "—"
+                                    font.family: themeTokens.uiFont; font.pixelSize: themeTokens.fs(10); color: themeTokens.textMuted
+                                }
                             }
-                            Kirigami.Icon {
-                                Layout.alignment: Qt.AlignHCenter
-                                Layout.preferredWidth: 22
-                                Layout.preferredHeight: 22
-                                source: root.xdgIcon(modelData.icon)
-                                smooth: false
-                                animated: false
-                            }
-                            Text {
-                                Layout.alignment: Qt.AlignHCenter
-                                text: modelData.high + "°/" + modelData.low + "°"
-                                font.family: themeTokens.monoFont; font.pixelSize: themeTokens.fs(11); color: themeTokens.text
-                            }
-                            Text {
-                                Layout.alignment: Qt.AlignHCenter
-                                text: modelData.pop > 0 ? (modelData.pop + "%") : "—"
-                                font.family: themeTokens.uiFont; font.pixelSize: themeTokens.fs(10); color: themeTokens.textMuted
+
+                            MouseArea {
+                                id: dayMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                acceptedButtons: Qt.NoButton
+                                onEntered: root.hoveredDay = dayTile.modelData
+                                onExited: {
+                                    if (root.hoveredDay === dayTile.modelData) {
+                                        root.hoveredDay = null;
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // Sunken Win2000 Status Bar
+            // Sunken Win2000 Status Bar (shows hovered day detail live, just like classic Win2k Explorer)
             BevelBox {
                 Layout.fillWidth: true
                 Layout.fillHeight: false
@@ -350,8 +538,25 @@ PlasmoidItem {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.left: parent.left; anchors.leftMargin: 6
-                    text: root.updatedLocal ? ("Updated " + root.updatedLocal + " · Open-Meteo") : "Open-Meteo"
-                    font.family: themeTokens.uiFont; font.pixelSize: themeTokens.fs(11); color: themeTokens.textMuted
+                    anchors.right: parent.right; anchors.rightMargin: 6
+                    elide: Text.ElideRight
+                    text: {
+                        if (root.hoveredDay) {
+                            var d = root.hoveredDay;
+                            var lbl = d.fullDay || d.day || "";
+                            var s = lbl + " — " + (d.condition || "—");
+                            if (d.pop > 0) s += " · " + d.pop + "%" + (d.precipText ? (" (" + d.precipText + ")") : "");
+                            if (d.windMax > 0) s += " · Wind " + d.windMax + " " + root.windSym;
+                            return s;
+                        }
+                        if (root.peekError.length > 0) return root.peekError;
+                        if (root.isPeeking) return "Peeking · Home: " + root.homeLocation + " (" + root.homeTemp + root.homeDegSym + ")";
+                        return root.updatedLocal ? ("Updated " + root.updatedLocal + " · Open-Meteo") : "Open-Meteo";
+                    }
+                    font.family: themeTokens.uiFont; font.pixelSize: themeTokens.fs(11)
+                    color: root.hoveredDay
+                        ? themeTokens.text
+                        : (root.peekError.length > 0 ? themeTokens.critColor : themeTokens.textMuted)
                 }
             }
         }
