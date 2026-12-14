@@ -2,15 +2,17 @@
 
 A collection of classic **Windows 2000 / [Plasma2000](https://github.com/pargee/plasma2000)** native desk-accessory widgets for **KDE Plasma 6**, built from a shared set of lightweight QML primitives (`shared/`) with selective installation so you only install what you want.
 
+![Plasma2000 PowerToys Desktop Widgets](screenshots/powertoys.png)
+
 ## Included PowerToys
 
 | Widget | Plugin ID | Description |
 |---|---|---|
-| **`sysmon`** | `org.plasma2000.sysmon` | Windows 2000 Task Manager Performance Monitor — dual CPU & GPU (NVIDIA/AMD) oscilloscope graphs, RAM & VRAM segmented meters, load average, and blinking twin-monitor LAN throughput |
-| **`notes`** | `org.plasma2000.notes` | Win2000 Notepad / Post-It Sticky Yellow (`#FFFFE1`) scratchpad with 3 tabs (`Scratch`, `Todo`, `Snippets`) autosaved to plain `.md` files (`~/.local/share/plasma2000-notes/`), rendering Markdown (headings, bullets, inline code, and clickable `☐`/`☑` checkboxes) automatically when unfocused |
-| **`ports`** | `org.plasma2000.ports` | Win2000 Services / Netstat list of active local dev TCP ports (`:3000`, `:5173`, `:8080`, etc.) with live filter, 1-click **Open**, and safe user-PID **Stop** |
-| **`weather`** | `org.plasma2000.weather` | Retro Weather Station & taskbar tray thermometer powered by **Open-Meteo** (zero API key) with 24h temperature sparkline and 5-day forecast |
-| **`timer`** | `org.plasma2000.timer` | Sunken phosphor LCD **Pomodoro**, **Countdown**, and **Stopwatch** (with laps) that plays your Plasma2000 workstation chime and fires KDE notifications |
+| **`sysmon`** ([shot](screenshots/sysmon.png)) | `org.plasma2000.sysmon` | Windows 2000 Task Manager Performance Monitor — dual CPU & GPU (NVIDIA/AMD) oscilloscope graphs, RAM & VRAM segmented meters, load average, and blinking twin-monitor LAN throughput |
+| **`notes`** ([shot](screenshots/notes.png)) | `org.plasma2000.notes` | Win2000 Notepad / Post-It Sticky Yellow (`#FFFFE1`) scratchpad with 3 tabs (`Scratch`, `Todo`, `Snippets`) autosaved to plain `.md` files (`~/.local/share/plasma2000-notes/`), rendering Markdown (headings, bullets, inline code, and clickable `☐`/`☑` checkboxes) automatically when unfocused |
+| **`ports`** ([shot](screenshots/ports.png)) | `org.plasma2000.ports` | Win2000 Services / Netstat list of active local dev TCP ports (`:3000`, `:5173`, `:8080`, etc.) with live filter, 1-click **Open**, and safe user-PID **Stop** |
+| **`weather`** ([shot](screenshots/weather.png)) | `org.plasma2000.weather` | Retro Weather Station & taskbar tray thermometer powered by **Open-Meteo** (zero API key) with 24h temperature sparkline and 5-day forecast |
+| **`timer`** ([shot](screenshots/timer.png)) | `org.plasma2000.timer` | Sunken phosphor LCD **Pomodoro**, **Countdown**, and **Stopwatch** (with laps) that plays your Plasma2000 workstation chime and fires KDE notifications |
 
 ### Shared Standards Across Every PowerToy
 - **Native Icon-Theme Recreations:** Uses standard XDG icon names (`Kirigami.Icon` at crisp `16×16`/`22×22`/`32×32`, `smooth: false`) so widgets automatically inherit classic pixel icons from your active icon theme (`Plasma2000` → `ClassicOS2000` / `Redmond97` / `SE98`).
