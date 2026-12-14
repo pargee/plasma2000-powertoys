@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "pargee"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Windows 2000 Services / Netstat monitor for local dev ports, localhost servers, and quick open/stop controls",
+        "EnabledByDefault": true,
+        "Icon": "network-wired",
+        "Id": "org.plasma2000.ports",
+        "License": "GPL-3.0-or-later",
+        "Name": "Plasma2000 Dev Ports",
+        "Version": "0.1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

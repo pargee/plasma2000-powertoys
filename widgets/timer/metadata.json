@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "pargee"
+            }
+        ],
+        "Category": "Date and Time",
+        "Description": "Windows 2000 sunken LCD Pomodoro, countdown timer, and stopwatch with Plasma2000 workstation chime alerts",
+        "EnabledByDefault": true,
+        "Icon": "clock",
+        "Id": "org.plasma2000.timer",
+        "License": "GPL-3.0-or-later",
+        "Name": "Plasma2000 Timer",
+        "Version": "0.1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

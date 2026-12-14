@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "pargee"
+            }
+        ],
+        "Category": "Utilities",
+        "Description": "Windows 2000 Notepad & Post-It sticky scratchpad backed by plain Markdown files",
+        "EnabledByDefault": true,
+        "Icon": "accessories-text-editor",
+        "Id": "org.plasma2000.notes",
+        "License": "GPL-3.0-or-later",
+        "Name": "Plasma2000 Notepad",
+        "Version": "0.1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
