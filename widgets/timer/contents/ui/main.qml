@@ -157,15 +157,29 @@ PlasmoidItem {
     // Compact Taskbar Sunken LCD Pill
     compactRepresentation: Item {
         Layout.fillHeight: true
-        Layout.minimumWidth: lcdPill.implicitWidth + 6
-        Layout.preferredWidth: lcdPill.implicitWidth + 6
-        Layout.maximumWidth: lcdPill.implicitWidth + 6
+        Layout.minimumWidth: lcdPill.implicitWidth + 10
+        Layout.preferredWidth: lcdPill.implicitWidth + 10
+        Layout.maximumWidth: lcdPill.implicitWidth + 10
+
+        BevelBox {
+            visible: tMouse.containsMouse || tMouse.pressed || root.expanded
+            anchors.fill: parent
+            anchors.topMargin: 2
+            anchors.bottomMargin: 2
+            theme: themeTokens
+            style: (tMouse.pressed || root.expanded) ? "sunken1" : "raised1"
+            fillColor: (tMouse.pressed || root.expanded)
+                ? themeTokens.facePressed
+                : themeTokens.faceHover
+        }
 
         BevelBox {
             id: lcdPill
             anchors.centerIn: parent
-            implicitWidth: tTxt.implicitWidth + 14
-            implicitHeight: 20
+            anchors.horizontalCenterOffset: (tMouse.pressed || root.expanded) ? 1 : 0
+            anchors.verticalCenterOffset: (tMouse.pressed || root.expanded) ? 1 : 0
+            implicitWidth: tTxt.implicitWidth + 12
+            implicitHeight: 18
             theme: themeTokens
             style: "sunken1"
             fillColor: themeTokens.graphBg
@@ -184,7 +198,9 @@ PlasmoidItem {
         }
 
         MouseArea {
+            id: tMouse
             anchors.fill: parent
+            hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
             cursorShape: Qt.PointingHandCursor
             onClicked: function(ev) {

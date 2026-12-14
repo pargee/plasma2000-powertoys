@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "pargee"
+            }
+        ],
+        "Category": "Utilities",
+        "Description": "Windows 2000 ClipBook Viewer clipboard history & pinned snippets manager powered natively by KDE Klipper",
+        "EnabledByDefault": true,
+        "Icon": "klipper",
+        "Id": "org.plasma2000.clipbook",
+        "License": "GPL-3.0-or-later",
+        "Name": "Plasma2000 ClipBook Viewer",
+        "Version": "0.1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

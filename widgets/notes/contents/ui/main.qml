@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
+import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as Plasma5Support
@@ -237,18 +238,50 @@ PlasmoidItem {
 
     compactRepresentation: Item {
         Layout.fillHeight: true
-        Layout.minimumWidth: cBtn.implicitWidth + 6
-        Layout.preferredWidth: cBtn.implicitWidth + 6
-        Layout.maximumWidth: cBtn.implicitWidth + 6
+        Layout.minimumWidth: nRow.implicitWidth + 12
+        Layout.preferredWidth: nRow.implicitWidth + 12
+        Layout.maximumWidth: nRow.implicitWidth + 12
 
-        WinButton {
-            id: cBtn
-            anchors.centerIn: parent
+        BevelBox {
+            visible: nMouse.containsMouse || nMouse.pressed || root.expanded
+            anchors.fill: parent
+            anchors.topMargin: 2
+            anchors.bottomMargin: 2
             theme: themeTokens
-            text: "Notes"
-            active: root.expanded
-            implicitHeight: 22
-            fontSize: 10
+            style: (nMouse.pressed || root.expanded) ? "sunken1" : "raised1"
+            fillColor: (nMouse.pressed || root.expanded)
+                ? themeTokens.facePressed
+                : themeTokens.faceHover
+        }
+
+        RowLayout {
+            id: nRow
+            anchors.centerIn: parent
+            anchors.horizontalCenterOffset: (nMouse.pressed || root.expanded) ? 1 : 0
+            anchors.verticalCenterOffset: (nMouse.pressed || root.expanded) ? 1 : 0
+            spacing: 4
+
+            Kirigami.Icon {
+                Layout.preferredWidth: 16
+                Layout.preferredHeight: 16
+                source: "accessories-text-editor"
+                smooth: false
+                animated: false
+            }
+
+            Text {
+                text: "Notes"
+                font.family: themeTokens.uiFont
+                font.pixelSize: 11
+                color: themeTokens.text
+            }
+        }
+
+        MouseArea {
+            id: nMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
             onClicked: root.expanded = !root.expanded
         }
     }

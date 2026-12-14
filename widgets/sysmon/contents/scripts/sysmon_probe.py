@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -195,14 +196,103 @@ def _read_net(prev: dict[str, Any], dt: float) -> tuple[dict[str, Any], dict[str
     }, cur
 
 
+def _fmt_mem_mb(mb: float) -> str:
+    if mb >= 1024.0:
+        return f"{mb / 1024.0:.1f} GB"
+    return f"{mb:.0f} MB"
+
+
+def _read_processes(prev_procs: dict[str, int], dt_cpu_total: int) -> tuple[list[dict[str, Any]], int, dict[str, int]]:
+    page_kb = os.sysconf("SC_PAGE_SIZE") // 1024
+    my_uid = os.getuid()
+    cur_ticks: dict[str, int] = {}
+    rows: list[dict[str, Any]] = []
+    total_count = 0
+
+    for entry in os.scandir("/proc"):
+        if not entry.name.isdigit():
+            continue
+        total_count += 1
+        pid = int(entry.name)
+        try:
+            st = Path(entry.path, "stat").read_text(encoding="utf-8", errors="replace")
+            lp = st.find("(")
+            rp = st.rfind(")")
+            if lp == -1 or rp == -1:
+                continue
+            comm = st[lp + 1 : rp]
+            rest = st[rp + 2 :].split()
+            if len(rest) < 22:
+                continue
+            ticks = int(rest[11]) + int(rest[12])
+            rss_pages = int(rest[21])
+            rss_mb = (rss_pages * page_kb) / 1024.0
+            uid = os.stat(entry.path).st_uid
+        except Exception:
+            continue
+
+        pid_key = str(pid)
+        cur_ticks[pid_key] = ticks
+        cpu_pct = 0.0
+        if dt_cpu_total > 0 and pid_key in prev_procs:
+            d_ticks = max(0, ticks - int(prev_procs[pid_key]))
+            cpu_pct = min(100.0, (d_ticks / dt_cpu_total) * 100.0)
+
+        rows.append(
+            {
+                "pid": pid,
+                "name": comm,
+                "cpuPct": round(cpu_pct, 1),
+                "memMb": round(rss_mb, 1),
+                "memText": _fmt_mem_mb(rss_mb),
+                "userOwned": uid == my_uid,
+            }
+        )
+
+    # Keep a union of top CPU and top RAM consumers so both sort modes stay accurate & compact
+    by_cpu = sorted(rows, key=lambda r: (r["cpuPct"], r["memMb"]), reverse=True)[:18]
+    by_mem = sorted(rows, key=lambda r: (r["memMb"], r["cpuPct"]), reverse=True)[:18]
+    seen: set[int] = set()
+    merged: list[dict[str, Any]] = []
+    for r in by_cpu + by_mem:
+        if r["pid"] not in seen:
+            seen.add(r["pid"])
+            merged.append(r)
+
+    return merged, total_count, cur_ticks
+
+
+def _kill_pid(pid_str: str) -> int:
+    try:
+        pid = int(pid_str)
+    except ValueError:
+        return 1
+    if pid <= 1:
+        return 1
+    try:
+        st = os.stat(f"/proc/{pid}")
+        if st.st_uid != os.getuid():
+            return 1
+        os.kill(pid, signal.SIGTERM)
+        return 0
+    except Exception:
+        return 1
+
+
 def main() -> int:
+    if len(sys.argv) >= 3 and sys.argv[1] == "kill":
+        return _kill_pid(sys.argv[2])
+
     now = time.monotonic()
     prev = _load_state()
     dt = max(0.0, now - float(prev.get("ts", 0.0))) if prev else 0.0
 
-    cpu_pct, cpu_cur = _read_cpu(prev.get("cpu", {}))
+    prev_cpu = prev.get("cpu", {})
+    cpu_pct, cpu_cur = _read_cpu(prev_cpu)
+    dt_cpu_total = (cpu_cur["total"] - int(prev_cpu["total"])) if (prev_cpu and "total" in prev_cpu) else 0
     net_info, net_cur = _read_net(prev.get("net", {}), dt)
-    _save_state({"ts": now, "cpu": cpu_cur, "net": net_cur})
+    procs, proc_count, proc_ticks = _read_processes(prev.get("procs", {}), dt_cpu_total)
+    _save_state({"ts": now, "cpu": cpu_cur, "net": net_cur, "procs": proc_ticks})
 
     load1, load5, _ = os.getloadavg()
     out = {
@@ -212,6 +302,8 @@ def main() -> int:
         "mem": _read_mem(),
         "gpu": _read_gpu(),
         "net": net_info,
+        "procCount": proc_count,
+        "procs": procs,
     }
     print(json.dumps(out, separators=(",", ":")))
     return 0

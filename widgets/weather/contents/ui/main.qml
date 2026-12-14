@@ -124,20 +124,26 @@ PlasmoidItem {
     // Classic late-90s taskbar tray thermometer + temperature readout
     compactRepresentation: Item {
         Layout.fillHeight: true
-        Layout.minimumWidth: wRow.implicitWidth + 10
-        Layout.preferredWidth: wRow.implicitWidth + 10
-        Layout.maximumWidth: wRow.implicitWidth + 10
+        Layout.minimumWidth: wRow.implicitWidth + 12
+        Layout.preferredWidth: wRow.implicitWidth + 12
+        Layout.maximumWidth: wRow.implicitWidth + 12
 
         BevelBox {
+            visible: wMouse.containsMouse || wMouse.pressed || root.expanded
             anchors.fill: parent
             anchors.topMargin: 2; anchors.bottomMargin: 2
             theme: themeTokens
-            style: root.expanded ? "sunken1" : "raised1"
+            style: (wMouse.pressed || root.expanded) ? "sunken1" : "raised1"
+            fillColor: (wMouse.pressed || root.expanded)
+                ? themeTokens.facePressed
+                : themeTokens.faceHover
         }
 
         RowLayout {
             id: wRow
             anchors.centerIn: parent
+            anchors.horizontalCenterOffset: (wMouse.pressed || root.expanded) ? 1 : 0
+            anchors.verticalCenterOffset: (wMouse.pressed || root.expanded) ? 1 : 0
             spacing: 4
             Kirigami.Icon {
                 Layout.preferredWidth: 16
@@ -148,12 +154,14 @@ PlasmoidItem {
             }
             Text {
                 text: root.loaded ? (root.temp + root.degSym) : "…"
-                font.family: themeTokens.monoFont; font.pixelSize: 11; font.bold: true; color: themeTokens.text
+                font.family: themeTokens.monoFont; font.pixelSize: 11; color: themeTokens.text
             }
         }
 
         MouseArea {
+            id: wMouse
             anchors.fill: parent
+            hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: root.expanded = !root.expanded
         }

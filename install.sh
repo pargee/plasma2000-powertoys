@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ALL_WIDGETS=(sysmon notes ports weather timer)
+ALL_WIDGETS=(sysmon notes ports weather timer clipbook)
 ICON_DIR="${HOME}/.local/share/icons/hicolor/scalable/apps"
 
 usage() {
@@ -20,7 +20,7 @@ Options:
   -h, --help        Show this help
 
 Examples:
-  ./install.sh                          # Install all 5 PowerToys
+  ./install.sh                          # Install all 6 PowerToys
   ./install.sh --only sysmon,notes      # Install only System Monitor & Notepad
   ./install.sh --uninstall --only timer # Remove only Timer
 EOF

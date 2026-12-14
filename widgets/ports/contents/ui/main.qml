@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
+import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as Plasma5Support
@@ -109,18 +110,50 @@ PlasmoidItem {
 
     compactRepresentation: Item {
         Layout.fillHeight: true
-        Layout.minimumWidth: pBtn.implicitWidth + 6
-        Layout.preferredWidth: pBtn.implicitWidth + 6
-        Layout.maximumWidth: pBtn.implicitWidth + 6
+        Layout.minimumWidth: pRow.implicitWidth + 12
+        Layout.preferredWidth: pRow.implicitWidth + 12
+        Layout.maximumWidth: pRow.implicitWidth + 12
 
-        WinButton {
-            id: pBtn
-            anchors.centerIn: parent
+        BevelBox {
+            visible: pMouse.containsMouse || pMouse.pressed || root.expanded
+            anchors.fill: parent
+            anchors.topMargin: 2
+            anchors.bottomMargin: 2
             theme: themeTokens
-            text: "NET :" + (root.ports || []).length
-            active: root.expanded
-            implicitHeight: 22
-            fontSize: 10
+            style: (pMouse.pressed || root.expanded) ? "sunken1" : "raised1"
+            fillColor: (pMouse.pressed || root.expanded)
+                ? themeTokens.facePressed
+                : themeTokens.faceHover
+        }
+
+        RowLayout {
+            id: pRow
+            anchors.centerIn: parent
+            anchors.horizontalCenterOffset: (pMouse.pressed || root.expanded) ? 1 : 0
+            anchors.verticalCenterOffset: (pMouse.pressed || root.expanded) ? 1 : 0
+            spacing: 4
+
+            Kirigami.Icon {
+                Layout.preferredWidth: 16
+                Layout.preferredHeight: 16
+                source: "network-wired"
+                smooth: false
+                animated: false
+            }
+
+            Text {
+                text: ":" + (root.ports || []).length
+                font.family: themeTokens.monoFont
+                font.pixelSize: 11
+                color: (root.ports || []).length > 0 ? themeTokens.text : themeTokens.textMuted
+            }
+        }
+
+        MouseArea {
+            id: pMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
             onClicked: root.expanded = !root.expanded
         }
     }
@@ -229,10 +262,10 @@ PlasmoidItem {
                             anchors.fill: parent
                             anchors.leftMargin: 6; anchors.rightMargin: 6
                             spacing: 6
-                            Text { text: "Port"; font.family: themeTokens.uiFont; font.pixelSize: themeTokens.fs(11); color: themeTokens.text; Layout.preferredWidth: themeTokens.sz(58) }
-                            Text { text: "Process"; font.family: themeTokens.uiFont; font.pixelSize: themeTokens.fs(11); color: themeTokens.text; Layout.fillWidth: true }
-                            Text { text: "Bind"; font.family: themeTokens.uiFont; font.pixelSize: themeTokens.fs(11); color: themeTokens.textMuted; Layout.preferredWidth: themeTokens.sz(58) }
-                            Text { text: "Actions"; font.family: themeTokens.uiFont; font.pixelSize: themeTokens.fs(11); color: themeTokens.text; Layout.preferredWidth: themeTokens.sz(94); horizontalAlignment: Text.AlignRight }
+                            Text { text: "Port"; font.family: themeTokens.uiFont; font.pixelSize: themeTokens.fs(11); color: themeTokens.text; Layout.minimumWidth: themeTokens.sz(52); Layout.preferredWidth: themeTokens.sz(52); Layout.maximumWidth: themeTokens.sz(52) }
+                            Text { text: "Process"; font.family: themeTokens.uiFont; font.pixelSize: themeTokens.fs(11); color: themeTokens.text; Layout.fillWidth: true; Layout.minimumWidth: 40 }
+                            Text { text: "Bind"; font.family: themeTokens.uiFont; font.pixelSize: themeTokens.fs(11); color: themeTokens.textMuted; Layout.minimumWidth: themeTokens.sz(68); Layout.preferredWidth: themeTokens.sz(68); Layout.maximumWidth: themeTokens.sz(68) }
+                            Text { text: "Actions"; font.family: themeTokens.uiFont; font.pixelSize: themeTokens.fs(11); color: themeTokens.text; Layout.minimumWidth: themeTokens.sz(88); Layout.preferredWidth: themeTokens.sz(88); Layout.maximumWidth: themeTokens.sz(88); horizontalAlignment: Text.AlignRight }
                         }
                     }
 
@@ -278,7 +311,9 @@ PlasmoidItem {
                                         text: ":" + modelData.port
                                         font.family: themeTokens.monoFont; font.pixelSize: themeTokens.fs(12)
                                         color: rowHover.containsMouse ? "#FFFFFF" : themeTokens.text
-                                        Layout.preferredWidth: themeTokens.sz(58)
+                                        Layout.minimumWidth: themeTokens.sz(52)
+                                        Layout.preferredWidth: themeTokens.sz(52)
+                                        Layout.maximumWidth: themeTokens.sz(52)
                                     }
 
                                     Text {
@@ -287,18 +322,23 @@ PlasmoidItem {
                                         color: rowHover.containsMouse ? "#FFFFFF" : themeTokens.text
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
+                                        Layout.minimumWidth: 40
                                     }
 
                                     Text {
                                         text: modelData.bind
                                         font.family: themeTokens.monoFont; font.pixelSize: themeTokens.fs(11)
                                         color: rowHover.containsMouse ? "#DCE7F5" : themeTokens.textMuted
-                                        Layout.preferredWidth: themeTokens.sz(58)
+                                        Layout.minimumWidth: themeTokens.sz(68)
+                                        Layout.preferredWidth: themeTokens.sz(68)
+                                        Layout.maximumWidth: themeTokens.sz(68)
                                         elide: Text.ElideRight
                                     }
 
                                     RowLayout {
-                                        Layout.preferredWidth: themeTokens.sz(94)
+                                        Layout.minimumWidth: themeTokens.sz(88)
+                                        Layout.preferredWidth: themeTokens.sz(88)
+                                        Layout.maximumWidth: themeTokens.sz(88)
                                         spacing: 3
                                         Item { Layout.fillWidth: true }
 
