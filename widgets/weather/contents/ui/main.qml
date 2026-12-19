@@ -56,7 +56,6 @@ PlasmoidItem {
     readonly property string homeIconKind: homeData ? (homeData.icon || "sun") : "sun"
 
     property string lastError: ""
-    property int _seq: 0
 
     readonly property string scriptPath: {
         var u = Qt.resolvedUrl("../scripts/weather_probe.py").toString();
@@ -82,7 +81,7 @@ PlasmoidItem {
         var city = Plasmoid.configuration.city || "";
         var units = Plasmoid.configuration.units || "imperial";
         // Reuse the source name across polls so Plasma's QML property map stays bounded.
-        var cmd = "python3 " + shellQuote(scriptPath) + " --city " + shellQuote(city) + " --units " + shellQuote(units);
+        var cmd = "timeout -k 2 20 python3 " + shellQuote(scriptPath) + " --city " + shellQuote(city) + " --units " + shellQuote(units);
         if (execSource.connectedSources.indexOf(cmd) === -1) execSource.connectSource(cmd);
     }
 
@@ -95,9 +94,9 @@ PlasmoidItem {
         peekQuery = q;
         peekError = "";
         loading = true;
-        _seq += 1;
         var units = Plasmoid.configuration.units || "imperial";
-        execSource.connectSource("python3 " + shellQuote(scriptPath) + " --peek --city " + shellQuote(q) + " --units " + shellQuote(units) + " #peek=" + _seq);
+        var cmd = "timeout -k 2 20 python3 " + shellQuote(scriptPath) + " --peek --city " + shellQuote(q) + " --units " + shellQuote(units);
+        if (execSource.connectedSources.indexOf(cmd) === -1) execSource.connectSource(cmd);
     }
 
     function clearPeek() {
@@ -121,7 +120,7 @@ PlasmoidItem {
         onNewData: function(sourceName, data) {
             disconnectSource(sourceName);
             root.loading = false;
-            var isPeekReq = sourceName.indexOf("#peek=") !== -1;
+            var isPeekReq = sourceName.indexOf(" --peek ") !== -1;
             var out = (data["stdout"] || "").trim();
             if (!out) return;
             try {

@@ -31,7 +31,6 @@ PlasmoidItem {
     property bool stickyMode: (Plasmoid.configuration.paperStyle || "sticky") === "sticky"
     property bool editing: false
     property bool _suppressSave: false
-    property int _seq: 0
 
     readonly property bool renderMarkdownEnabled: Plasmoid.configuration.renderMarkdown !== false
 
@@ -172,17 +171,17 @@ PlasmoidItem {
     function loadSheet(sheet) {
         activeSheet = sheet;
         saveState = "Loading...";
-        _seq += 1;
         var dir = Plasmoid.configuration.notesDir || "";
-        readSource.connectSource("python3 " + shellQuote(scriptPath) + " read " + shellQuote(sheet) + " " + shellQuote(dir) + " #r=" + _seq);
+        var cmd = "timeout -k 2 10 python3 " + shellQuote(scriptPath) + " read " + shellQuote(sheet) + " " + shellQuote(dir);
+        if (readSource.connectedSources.indexOf(cmd) === -1) readSource.connectSource(cmd);
     }
 
     function saveSheetNow() {
         saveState = "Saving...";
-        _seq += 1;
         var dir = Plasmoid.configuration.notesDir || "";
         var b64 = Qt.btoa(unescape(encodeURIComponent(noteText)));
-        writeSource.connectSource("python3 " + shellQuote(scriptPath) + " write " + shellQuote(activeSheet) + " " + shellQuote(dir) + " " + shellQuote(b64) + " #w=" + _seq);
+        var cmd = "timeout -k 2 10 python3 " + shellQuote(scriptPath) + " write " + shellQuote(activeSheet) + " " + shellQuote(dir) + " " + shellQuote(b64);
+        if (writeSource.connectedSources.indexOf(cmd) === -1) writeSource.connectSource(cmd);
     }
 
     Timer {

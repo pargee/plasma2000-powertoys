@@ -48,7 +48,6 @@ PlasmoidItem {
     property var processes: []
     property string activeTab: "perf"   // "perf" | "procs"
     property string procSortBy: "cpu"   // "cpu" | "mem"
-    property int _seq: 0
 
     readonly property var sortedProcesses: {
         var list = (processes || []).slice(0);
@@ -62,8 +61,8 @@ PlasmoidItem {
 
     function endProcess(pid) {
         if (!pid || pid <= 1) return;
-        _seq += 1;
-        actionSource.connectSource("python3 '" + scriptPath.replace(/'/g, "'\\''") + "' kill " + pid + " #k=" + _seq);
+        var cmd = "timeout -k 2 5 python3 '" + scriptPath.replace(/'/g, "'\\''") + "' kill " + pid;
+        if (actionSource.connectedSources.indexOf(cmd) === -1) actionSource.connectSource(cmd);
         recheckTimer.restart();
     }
 
@@ -78,10 +77,12 @@ PlasmoidItem {
         return next;
     }
 
+    readonly property string pollCommand: "timeout -k 2 10 python3 '" + scriptPath.replace(/'/g, "'\\''") + "'"
+
     function poll() {
         // Plasma keeps a QML property for every distinct executable source, even after disconnect.
         if (execSource.connectedSources.length > 0) return;
-        execSource.connectSource("python3 '" + scriptPath.replace(/'/g, "'\\''") + "'");
+        execSource.connectSource(pollCommand);
     }
 
     Plasma5Support.DataSource {

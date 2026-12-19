@@ -27,7 +27,6 @@ PlasmoidItem {
     property var ports: []
     property bool showAll: Plasmoid.configuration.showAllPorts === true
     property string filterText: ""
-    property int _seq: 0
 
     readonly property var filteredPorts: {
         var q = filterText.trim().toLowerCase();
@@ -51,7 +50,7 @@ PlasmoidItem {
     function shellQuote(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
 
     // Keep one executable source per mode. Plasma retains every distinct command as a QML property.
-    readonly property string probeCommand: "python3 " + shellQuote(scriptPath) + (showAll ? " --all" : "")
+    readonly property string probeCommand: "timeout -k 2 10 python3 " + shellQuote(scriptPath) + (showAll ? " --all" : "")
 
     function refresh() {
         if (probeSource.connectedSources.length > 0) return;
@@ -59,14 +58,14 @@ PlasmoidItem {
     }
 
     function openUrl(url) {
-        _seq += 1;
-        actionSource.connectSource("nohup xdg-open " + shellQuote(url) + " >/dev/null 2>&1 & #o=" + _seq);
+        var cmd = "nohup xdg-open " + shellQuote(url) + " >/dev/null 2>&1 &";
+        if (actionSource.connectedSources.indexOf(cmd) === -1) actionSource.connectSource(cmd);
     }
 
     function stopPid(pid) {
         if (!pid || pid <= 1) return;
-        _seq += 1;
-        actionSource.connectSource("python3 " + shellQuote(scriptPath) + " stop " + pid + " #k=" + _seq);
+        var cmd = "timeout -k 2 5 python3 " + shellQuote(scriptPath) + " stop " + pid;
+        if (actionSource.connectedSources.indexOf(cmd) === -1) actionSource.connectSource(cmd);
         recheckTimer.restart();
     }
 

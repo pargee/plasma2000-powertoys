@@ -35,7 +35,6 @@ PlasmoidItem {
     property bool running: false
     property bool finished: false
     property var laps: []
-    property int _seq: 0
 
     function fmtTime(sec) {
         var s = Math.max(0, Math.floor(sec));
@@ -99,7 +98,6 @@ PlasmoidItem {
     }
 
     function triggerAlert(label) {
-        _seq += 1;
         var cmds = [];
         if (Plasmoid.configuration.playChime !== false) {
             cmds.push("for f in \"$HOME/.local/share/sounds/Plasma2000/stereo/completion-success.oga\" \"$HOME/.local/share/sounds/Plasma2000/stereo/bell.oga\"; do [ -f \"$f\" ] && (pw-play \"$f\" || paplay \"$f\") && break; done");
@@ -109,7 +107,8 @@ PlasmoidItem {
             cmds.push("notify-send -i clock 'Plasma2000 Timer' '" + msg + "'");
         }
         if (cmds.length > 0) {
-            alertSource.connectSource("(" + cmds.join("; ") + ") >/dev/null 2>&1 & #a=" + _seq);
+            var cmd = "(" + cmds.join("; ") + ") >/dev/null 2>&1 &";
+            if (alertSource.connectedSources.indexOf(cmd) === -1) alertSource.connectSource(cmd);
         }
     }
 
