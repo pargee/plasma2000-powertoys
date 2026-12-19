@@ -50,10 +50,12 @@ PlasmoidItem {
 
     function shellQuote(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
 
+    // Keep one executable source per mode. Plasma retains every distinct command as a QML property.
+    readonly property string probeCommand: "python3 " + shellQuote(scriptPath) + (showAll ? " --all" : "")
+
     function refresh() {
-        _seq += 1;
-        var flag = showAll ? " --all" : "";
-        probeSource.connectSource("python3 " + shellQuote(scriptPath) + flag + " #p=" + _seq);
+        if (probeSource.connectedSources.length > 0) return;
+        probeSource.connectSource(probeCommand);
     }
 
     function openUrl(url) {
@@ -88,6 +90,11 @@ PlasmoidItem {
         connectedSources: []
         onNewData: function(sourceName, data) {
             disconnectSource(sourceName);
+            if (sourceName !== root.probeCommand) {
+                // The user changed modes while the probe was running.
+                Qt.callLater(root.refresh);
+                return;
+            }
             var out = (data["stdout"] || "").trim();
             if (!out) return;
             try {

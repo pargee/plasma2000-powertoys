@@ -79,10 +79,11 @@ PlasmoidItem {
 
     function refreshHome() {
         loading = true;
-        _seq += 1;
         var city = Plasmoid.configuration.city || "";
         var units = Plasmoid.configuration.units || "imperial";
-        execSource.connectSource("python3 " + shellQuote(scriptPath) + " --city " + shellQuote(city) + " --units " + shellQuote(units) + " #home=" + _seq);
+        // Reuse the source name across polls so Plasma's QML property map stays bounded.
+        var cmd = "python3 " + shellQuote(scriptPath) + " --city " + shellQuote(city) + " --units " + shellQuote(units);
+        if (execSource.connectedSources.indexOf(cmd) === -1) execSource.connectSource(cmd);
     }
 
     function peekCity(query) {

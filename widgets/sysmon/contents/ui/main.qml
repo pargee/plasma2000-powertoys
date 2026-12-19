@@ -79,8 +79,9 @@ PlasmoidItem {
     }
 
     function poll() {
-        _seq += 1;
-        execSource.connectSource("python3 '" + scriptPath.replace(/'/g, "'\\''") + "' #s=" + _seq);
+        // Plasma keeps a QML property for every distinct executable source, even after disconnect.
+        if (execSource.connectedSources.length > 0) return;
+        execSource.connectSource("python3 '" + scriptPath.replace(/'/g, "'\\''") + "'");
     }
 
     Plasma5Support.DataSource {
