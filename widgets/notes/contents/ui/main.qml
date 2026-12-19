@@ -24,24 +24,28 @@ PlasmoidItem {
         fontScalePct: Plasmoid.configuration.fontScalePct || 100
     }
 
-    property string activeSheet: "scratch"
-    property string noteText: ""
-    property string filePath: ""
-    property string saveState: "Saved"
+    NoteStore {
+        id: notes
+        instanceId: Plasmoid.id
+        directory: Plasmoid.configuration.notesDir || ""
+        source: files
+        onDirectoryChanged: if (filePath) open(activeSheet)
+    }
+
+    Plasma5Support.DataSource {
+        id: files
+        engine: "executable"
+        connectedSources: []
+        onNewData: function(sourceName, data) {
+            disconnectSource(sourceName);
+            notes.finish(data);
+        }
+    }
+
     property bool stickyMode: (Plasmoid.configuration.paperStyle || "sticky") === "sticky"
     property bool editing: false
-    property bool _suppressSave: false
 
     readonly property bool renderMarkdownEnabled: Plasmoid.configuration.renderMarkdown !== false
-
-    readonly property string scriptPath: {
-        var u = Qt.resolvedUrl("../scripts/notes_io.py").toString();
-        return u.indexOf("file://") === 0 ? u.slice(7) : u;
-    }
-
-    function shellQuote(s) {
-        return "'" + String(s).replace(/'/g, "'\\''") + "'";
-    }
 
     function escapeHtml(s) {
         return String(s)
@@ -152,7 +156,7 @@ PlasmoidItem {
     }
 
     function toggleCheckboxLine(lineIdx) {
-        var lines = (noteText || "").replace(/\r\n/g, "\n").split("\n");
+        var lines = (notes.text || "").replace(/\r\n/g, "\n").split("\n");
         if (lineIdx < 0 || lineIdx >= lines.length) return;
         var l = lines[lineIdx];
         if (/^(\s*[-*+]\s+\[) (\]\s+.*)$/.test(l)) {
@@ -162,77 +166,14 @@ PlasmoidItem {
         } else {
             return;
         }
-        _suppressSave = true;
-        noteText = lines.join("\n");
-        _suppressSave = false;
-        saveSheetNow();
-    }
-
-    function loadSheet(sheet) {
-        activeSheet = sheet;
-        saveState = "Loading...";
-        var dir = Plasmoid.configuration.notesDir || "";
-        var cmd = "timeout -k 2 10 python3 " + shellQuote(scriptPath) + " read " + shellQuote(sheet) + " " + shellQuote(dir);
-        if (readSource.connectedSources.indexOf(cmd) === -1) readSource.connectSource(cmd);
-    }
-
-    function saveSheetNow() {
-        saveState = "Saving...";
-        var dir = Plasmoid.configuration.notesDir || "";
-        var b64 = Qt.btoa(unescape(encodeURIComponent(noteText)));
-        var cmd = "timeout -k 2 10 python3 " + shellQuote(scriptPath) + " write " + shellQuote(activeSheet) + " " + shellQuote(dir) + " " + shellQuote(b64);
-        if (writeSource.connectedSources.indexOf(cmd) === -1) writeSource.connectSource(cmd);
-    }
-
-    Timer {
-        id: saveDebounce
-        interval: 850
-        repeat: false
-        onTriggered: root.saveSheetNow()
-    }
-
-    Plasma5Support.DataSource {
-        id: readSource
-        engine: "executable"
-        connectedSources: []
-        onNewData: function(sourceName, data) {
-            disconnectSource(sourceName);
-            var out = (data["stdout"] || "").trim();
-            if (!out) return;
-            try {
-                var res = JSON.parse(out);
-                if (res.ok && res.sheet === root.activeSheet) {
-                    root._suppressSave = true;
-                    root.noteText = res.text || "";
-                    root.filePath = res.path || "";
-                    root._suppressSave = false;
-                    root.saveState = "Saved";
-                }
-            } catch (e) {}
-        }
-    }
-
-    Plasma5Support.DataSource {
-        id: writeSource
-        engine: "executable"
-        connectedSources: []
-        onNewData: function(sourceName, data) {
-            disconnectSource(sourceName);
-            var out = (data["stdout"] || "").trim();
-            try {
-                var res = JSON.parse(out);
-                root.saveState = res.ok ? "Saved" : "Save error";
-                if (res.path) root.filePath = res.path;
-            } catch (e) {
-                root.saveState = "Saved";
-            }
-        }
+        notes.edit(lines.join("\n"));
+        notes.flush();
     }
 
     Component.onCompleted: {
         toolTipMainText = "Plasma2000 Notepad";
         toolTipSubText = "Markdown scratchpad with live preview";
-        loadSheet("scratch");
+        notes.open("scratch");
     }
 
     compactRepresentation: Item {
@@ -296,7 +237,7 @@ PlasmoidItem {
 
         readonly property bool showRendered: root.renderMarkdownEnabled
             && !root.editing
-            && root.noteText.trim().length > 0
+            && notes.text.trim().length > 0
 
         function enterEditMode() {
             root.editing = true;
@@ -320,7 +261,7 @@ PlasmoidItem {
 
             WinTitleBar {
                 theme: themeTokens
-                title: "Notepad — " + root.activeSheet + ".md"
+                title: "Notepad — " + notes.activeSheet + ".md"
                 iconName: "accessories-text-editor"
                 actionText: root.stickyMode ? "White" : "Sticky"
                 onActionClicked: root.stickyMode = !root.stickyMode
@@ -345,16 +286,12 @@ PlasmoidItem {
                         required property var modelData
                         theme: themeTokens
                         text: modelData.label
-                        active: root.activeSheet === modelData.id
+                        active: notes.activeSheet === modelData.id
                         implicitHeight: themeTokens.sz(20)
                         fontSize: themeTokens.fs(11)
                         onClicked: {
-                            if (saveDebounce.running) {
-                                saveDebounce.stop();
-                                root.saveSheetNow();
-                            }
                             root.editing = false;
-                            root.loadSheet(modelData.id);
+                            notes.open(modelData.id);
                         }
                     }
                 }
@@ -362,7 +299,7 @@ PlasmoidItem {
                 Item { Layout.fillWidth: true }
 
                 WinButton {
-                    visible: root.renderMarkdownEnabled && root.noteText.trim().length > 0
+                    visible: root.renderMarkdownEnabled && notes.text.trim().length > 0
                     theme: themeTokens
                     text: root.editing ? "Done" : "Edit"
                     implicitWidth: themeTokens.sz(44)
@@ -370,10 +307,7 @@ PlasmoidItem {
                     fontSize: themeTokens.fs(11)
                     onClicked: {
                         if (root.editing) {
-                            if (saveDebounce.running) {
-                                saveDebounce.stop();
-                                root.saveSheetNow();
-                            }
+                            notes.flush();
                             editor.focus = false;
                             root.editing = false;
                         } else {
@@ -384,10 +318,10 @@ PlasmoidItem {
 
                 WinButton {
                     theme: themeTokens
-                    text: "↻"
-                    implicitWidth: themeTokens.sz(26)
+                    text: notes.saveFailed ? "Retry" : "Reload"
+                    implicitWidth: themeTokens.sz(48)
                     implicitHeight: themeTokens.sz(20)
-                    onClicked: root.loadSheet(root.activeSheet)
+                    onClicked: notes.saveFailed ? notes.flush() : notes.open(notes.activeSheet)
                 }
             }
 
@@ -434,7 +368,7 @@ PlasmoidItem {
                             color: themeTokens.text
                             font.family: themeTokens.uiFont
                             font.pixelSize: themeTokens.fs(12)
-                            text: root.renderMarkdownHtml(root.noteText)
+                            text: root.renderMarkdownHtml(notes.text)
 
                             onLinkActivated: function(link) {
                                 if (link.indexOf("toggle:") === 0) {
@@ -476,7 +410,9 @@ PlasmoidItem {
                     QQC2.TextArea {
                         id: editor
                         height: Math.max(noteScroll.availableHeight, implicitHeight)
-                        text: root.noteText
+                        text: notes.text
+                        readOnly: !notes.editable
+                        textFormat: TextEdit.PlainText
                         wrapMode: TextEdit.Wrap
                         color: themeTokens.text
                         selectionColor: themeTokens.accent
@@ -491,22 +427,12 @@ PlasmoidItem {
                             if (activeFocus) {
                                 root.editing = true;
                             } else {
-                                if (saveDebounce.running) {
-                                    saveDebounce.stop();
-                                    root.saveSheetNow();
-                                }
+                                if (notes.debounce.running) notes.flush();
                                 root.editing = false;
                             }
                         }
 
-                        onTextChanged: {
-                            if (root._suppressSave) return;
-                            if (text !== root.noteText) {
-                                root.noteText = text;
-                                root.saveState = "Modified";
-                                saveDebounce.restart();
-                            }
-                        }
+                        onTextChanged: notes.edit(text)
                     }
                 }
             }
@@ -530,7 +456,7 @@ PlasmoidItem {
                         anchors.left: parent.left; anchors.leftMargin: 5
                         anchors.right: parent.right; anchors.rightMargin: 4
                         elide: Text.ElideMiddle
-                        text: root.saveState + (fullRep.showRendered ? " · Markdown (click to edit)" : (root.filePath ? (" · " + root.filePath.replace(/^\/home\/[^\/]+/, "~")) : ""))
+                        text: notes.status + (fullRep.showRendered ? " · Markdown (click to edit)" : (notes.filePath ? (" · " + notes.filePath.replace(/^\/home\/[^\/]+/, "~")) : ""))
                         font.family: themeTokens.uiFont; font.pixelSize: themeTokens.fs(11); color: themeTokens.textMuted
                     }
                 }
@@ -543,7 +469,7 @@ PlasmoidItem {
                     Text {
                         id: statTxt
                         anchors.centerIn: parent
-                        text: (root.noteText ? root.noteText.split("\n").length : 0) + " ln · " + root.noteText.length + " ch"
+                        text: (notes.text ? notes.text.split("\n").length : 0) + " ln · " + notes.text.length + " ch"
                         font.family: themeTokens.monoFont; font.pixelSize: themeTokens.fs(11); color: themeTokens.textMuted
                     }
                 }
